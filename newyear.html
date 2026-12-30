@@ -1,0 +1,1381 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Новогоднее приложение</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, Segoe UI, Roboto, Arial, sans-serif;
+      color: #fff;
+      background: #020617;
+      -webkit-tap-highlight-color: transparent;
+      transition: background .4s ease;
+    }
+    body[data-theme="aurora"] {
+      background: radial-gradient(1100px 650px at 50% 100%, rgba(16, 185, 129, 0.18), transparent 65%),
+                  linear-gradient(180deg, #020617 0%, #071330 55%, #0f172a 100%);
+    }
+    body[data-theme="sunset"] {
+      background: radial-gradient(900px 520px at 50% 105%, rgba(251, 146, 60, 0.35), transparent 65%),
+                  linear-gradient(180deg, #040814 0%, #161038 48%, #43143b 78%, #7c2d12 100%);
+    }
+    body[data-theme="space"] {
+      background: radial-gradient(800px 500px at 50% 105%, rgba(250, 204, 21, 0.16), transparent 65%),
+                  linear-gradient(180deg, #020010 0%, #0b0726 55%, #1b103b 100%);
+    }
+    body[data-theme="glass"] {
+      background: radial-gradient(900px 700px at 70% 30%, rgba(255, 255, 255, 0.06), transparent 65%),
+                  linear-gradient(160deg, #090b10 0%, #131720 50%, #0c0f15 100%);
+    }
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    canvas#bg-canvas { z-index: 0; }
+    canvas#c { z-index: 1; }
+
+    /* ---------- Гирлянда ---------- */
+    .garland {
+      position: fixed; top: 0; left: 0; width: 100%; height: 120px;
+      z-index: 40; pointer-events: none; overflow: visible;
+    }
+    .garland-wire { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+    .garland-bulb {
+      position: absolute; width: 14px; height: 20px; transform: translate(-50%, 0);
+      border-radius: 46% 46% 52% 52% / 28% 28% 72% 72%;
+      background: radial-gradient(circle at 38% 28%, #ffffff 0%, var(--c) 38%, var(--c-dark) 100%);
+      box-shadow: 0 0 6px var(--c), 0 0 14px var(--c), 0 0 26px var(--c), 0 0 46px var(--c), 0 0 70px rgba(255,255,255,0.25);
+      animation: bulbPulse var(--dur, 2.8s) ease-in-out infinite;
+      animation-delay: var(--delay, 0s);
+      opacity: 0.96; will-change: transform, filter, opacity;
+    }
+    .garland-bulb::before {
+      content: ""; position: absolute; top: -4px; left: 50%; width: 8px; height: 6px;
+      transform: translateX(-50%); border-radius: 2px;
+      background: linear-gradient(180deg, #475569, #1e293b);
+      box-shadow: 0 1px 2px rgba(0,0,0,.6);
+    }
+    .garland-bulb::after {
+      content: ""; position: absolute; top: 4px; left: 3px; width: 4px; height: 6px;
+      border-radius: 50%; background: rgba(255,255,255,.8); filter: blur(0.4px);
+    }
+    @keyframes bulbPulse {
+      0%, 100% { opacity: 0.85; filter: brightness(0.98); transform: translate(-50%, 0) scale(1); }
+      50% { opacity: 1; filter: brightness(1.4); transform: translate(-50%, 0) scale(1.08); }
+    }
+
+    .wrap { position: relative; z-index: 2; width: 100%; min-height: 100vh; }
+    .page { display: none; animation: fade .22s ease; }
+    .page.active { display: block; }
+    @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+    /* ---------- ГЛАВНАЯ ---------- */
+    .home-center {
+      min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 18px; padding: 92px 20px 112px; text-align: center;
+    }
+    .title-block { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .timer-badge {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 13px; border-radius: 999px;
+      background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.16);
+      font-size: 12px; font-weight: 600; letter-spacing: 0.04em; opacity: 0.9;
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    }
+    .title-block h1 {
+      margin: 0; font-size: clamp(28px, 5vw, 48px); font-weight: 800; line-height: 1.1;
+      letter-spacing: -0.02em; text-shadow: 0 0 28px rgba(255,255,255,0.35);
+    }
+    .countdown {
+      display: grid; grid-template-columns: repeat(4, minmax(76px, 120px)); gap: 12px;
+      justify-content: center; width: 100%; max-width: 520px;
+    }
+    .box {
+      padding: 16px 8px 13px; border-radius: 18px;
+      background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.05));
+      border: 1px solid rgba(255,255,255,.2);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.15), 0 10px 24px rgba(0,0,0,.22);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); text-align: center;
+    }
+    .num {
+      font-size: clamp(28px, 4vw, 44px); font-weight: 800; line-height: 1;
+      letter-spacing: -0.02em; text-shadow: 0 0 18px rgba(255,255,255,.35);
+      font-variant-numeric: tabular-nums;
+    }
+    .label {
+      margin-top: 6px; font-size: 11px; opacity: .75; text-transform: uppercase; letter-spacing: .1em;
+    }
+    .hero-card {
+      width: min(100%, 440px); padding: 24px; border-radius: 24px;
+      background: radial-gradient(120% 90% at 50% 0%, rgba(255,255,255,.12), transparent 65%), rgba(255,255,255,.05);
+      border: 1px solid rgba(255,255,255,.15);
+      box-shadow: 0 20px 50px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.1);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    }
+    .hero-pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px;
+      background: rgba(250,204,21,0.14); border: 1px solid rgba(250,204,21,0.32);
+      color: #fde68a; font-size: 12px; font-weight: 700; margin-bottom: 12px;
+    }
+    .wish {
+      min-height: 48px; margin: 0 0 18px; font-size: clamp(15px, 2vw, 18px); line-height: 1.45;
+      opacity: .95; display: flex; align-items: center; justify-content: center;
+    }
+    .btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    button.primary {
+      padding: 12px 20px; border: 0; border-radius: 999px; cursor: pointer; font-size: 15px;
+      font-weight: 700; transition: transform .15s ease, box-shadow .15s ease, background .15s ease;
+      display: inline-flex; align-items: center; gap: 7px;
+    }
+    button.primary:hover { transform: translateY(-2px); }
+    button.primary:active { transform: translateY(0); }
+    .btn-wish {
+      color: #111827; background: linear-gradient(135deg, #fef08a, #facc15 55%, #eab308);
+      box-shadow: 0 10px 28px rgba(250,204,21,0.35);
+    }
+    .btn-fire {
+      color: #fff; background: rgba(255,255,255,.12);
+      border: 1px solid rgba(255,255,255,.25) !important;
+      box-shadow: 0 8px 24px rgba(0,0,0,.2); backdrop-filter: blur(8px);
+    }
+    .btn-fire:hover { background: rgba(255,255,255,.2); }
+
+    /* ---------- Виджеты 9:16 ---------- */
+    .widgets-corner {
+      position: fixed; right: clamp(20px, 3vw, 48px);
+      bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+      z-index: 15; display: flex; align-items: flex-end; gap: 14px;
+    }
+    .widget {
+      width: min(210px, 17vw, calc((100vh - 190px) * 0.5625 * 0.86));
+      aspect-ratio: 9 / 16; padding: 15px 13px 12px; border-radius: 24px;
+      background: radial-gradient(130% 75% at 50% 0%, rgba(250,204,21,.2), transparent 58%),
+                  linear-gradient(165deg, rgba(255,255,255,.11), rgba(255,255,255,.035));
+      border: 1px solid rgba(255,255,255,.18);
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 24px 55px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.1);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .widget-head {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 8px; margin-bottom: 8px; flex: 0 0 auto;
+    }
+    .widget-head b {
+      font-size: 12px; font-weight: 700; letter-spacing: -0.01em;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .widget-count {
+      padding: 3px 8px; border-radius: 999px; background: rgba(255,255,255,.12);
+      border: 1px solid rgba(255,255,255,.12); font-size: 10px; font-weight: 700;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .widget-list {
+      flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center;
+      gap: 7px; overflow: hidden;
+    }
+    .widget-done {
+      display: flex; align-items: center; gap: 7px; padding: 9px;
+      border-radius: 12px; background: rgba(250,204,21,0.14);
+      border: 1px solid rgba(250,204,21,0.38); flex: 0 0 auto;
+    }
+    .done-badge {
+      display: inline-flex; align-items: center; gap: 3px; padding: 3px 7px;
+      border-radius: 999px; background: #facc15; color: #111;
+      font-size: 9px; font-weight: 800; white-space: nowrap; flex-shrink: 0;
+    }
+    .done-title {
+      flex: 1; font-size: 11px; font-weight: 600; text-decoration: line-through;
+      opacity: .85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .widget-subtitle {
+      font-size: 8px; text-transform: uppercase; letter-spacing: .14em;
+      opacity: .55; padding: 2px 4px 0; font-weight: 700; flex: 0 0 auto;
+    }
+    .widget-item {
+      display: flex; align-items: center; gap: 8px; padding: 9px 10px;
+      border-radius: 11px; background: rgba(255,255,255,.07);
+      border: 1px solid rgba(255,255,255,.1); font-size: 11px; flex: 0 0 auto;
+    }
+    .widget-num {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 20px; height: 20px; border-radius: 50%; background: rgba(255,255,255,.16);
+      font-size: 10px; font-weight: 800; flex-shrink: 0; color: #fff;
+    }
+    .widget-item .title {
+      flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .widget-empty {
+      flex: 1; display: flex; align-items: center; justify-content: center;
+      text-align: center; font-size: 11px; opacity: .65; padding: 14px 8px; line-height: 1.45;
+    }
+    .widget-footer {
+      margin-top: auto; padding-top: 9px; border-top: 1px solid rgba(255,255,255,.09);
+      flex: 0 0 auto;
+    }
+    .widget-progress {
+      height: 4px; border-radius: 999px; background: rgba(255,255,255,.1);
+      overflow: hidden; margin-bottom: 6px;
+    }
+    .widget-progress-fill {
+      height: 100%; border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8, #facc15);
+      transition: width .25s ease;
+    }
+    .widget-more {
+      text-align: center; font-size: 10px; opacity: .7;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    /* ---------- ФИЛЬМЫ / ДЕЛА ---------- */
+    .movies-inner { max-width: 720px; margin: 0 auto; padding: 112px 16px 120px; overflow: visible; }
+    .movies-inner h1 {
+      margin: 0 0 18px; font-size: clamp(24px, 4vw, 34px);
+      text-align: center; text-shadow: 0 0 24px rgba(255,255,255,.3);
+    }
+
+    /* Папки: перенос строк, без скролла и без обрезания */
+    .folders-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 4px 0 10px;
+      margin-bottom: 10px;
+    }
+    .folder-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 13px; border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.18);
+      background: rgba(255,255,255,.05); color: #fff;
+      font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: .15s;
+    }
+    .folder-chip:hover { background: rgba(255,255,255,.12); }
+    .folder-chip.active {
+      background: rgba(250,204,21,.18);
+      border-color: rgba(250,204,21,.55);
+      color: #fde68a;
+    }
+    .folder-chip .count { font-size: 11px; opacity: .65; font-weight: 700; }
+    .folder-chip.add-folder { border-style: dashed; opacity: .8; }
+    .folder-chip .folder-del {
+      margin-left: 2px; opacity: .55; font-size: 14px; line-height: 1;
+      background: transparent; border: 0; color: inherit; cursor: pointer; padding: 0 2px;
+    }
+    .folder-chip .folder-del:hover { opacity: 1; color: #ff6b6b; }
+
+    .add-form { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+    .add-form input[type="text"] {
+      flex: 1; min-width: 180px; padding: 13px 15px; border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.08);
+      color: #fff; font-size: 16px; outline: none; backdrop-filter: blur(8px);
+    }
+    .add-form input::placeholder { color: rgba(255,255,255,.45); }
+    .add-form input:focus { border-color: rgba(255,255,255,.55); background: rgba(255,255,255,.13); }
+    .add-form select {
+      padding: 0 14px; border-radius: 14px; border: 1px solid rgba(255,255,255,.2);
+      background: rgba(255,255,255,.08); color: #fff; font-size: 14px; outline: none;
+      backdrop-filter: blur(8px); cursor: pointer;
+    }
+    .add-form select option { background: #111827; color: #fff; }
+    .add-form button[type="submit"] {
+      padding: 0 20px; border: 0; border-radius: 14px;
+      background: linear-gradient(135deg, #fef08a, #facc15 60%, #eab308);
+      color: #111; font-weight: 800; cursor: pointer; font-size: 22px; line-height: 1;
+      box-shadow: 0 8px 24px rgba(250,204,21,.28);
+    }
+
+    .filters { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+    .filter {
+      padding: 7px 15px; border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.18);
+      background: rgba(255,255,255,.05); color: #fff;
+      font-size: 13px; cursor: pointer; opacity: .7; transition: .15s;
+    }
+    .filter.active {
+      opacity: 1; background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.4);
+    }
+
+    .movie-list { display: flex; flex-direction: column; gap: 8px; }
+    .movie {
+      display: flex; align-items: center; gap: 12px;
+      padding: 13px 15px; border-radius: 16px;
+      background: rgba(255,255,255,.07);
+      border: 1px solid rgba(255,255,255,.12);
+      backdrop-filter: blur(8px);
+    }
+    .movie.watched { opacity: .6; }
+    .movie.watched .movie-title { text-decoration: line-through; }
+    .movie-check {
+      width: 26px; height: 26px; border-radius: 50%;
+      border: 2px solid rgba(255,255,255,.4); background: transparent;
+      cursor: pointer; flex: 0 0 auto; display: flex; align-items: center;
+      justify-content: center; color: #111; font-size: 14px; font-weight: 800;
+      padding: 0; transition: .15s;
+    }
+    .movie.watched .movie-check { background: #facc15; border-color: #facc15; }
+    .movie-info { flex: 1; min-width: 0; }
+    .movie-title {
+      font-size: 15px; font-weight: 600; overflow: hidden;
+      text-overflow: ellipsis; white-space: nowrap;
+    }
+    .movie-meta {
+      font-size: 11px; opacity: .6; margin-top: 2px;
+      display: flex; gap: 6px; flex-wrap: wrap;
+    }
+    .movie-folder-tag {
+      padding: 1px 7px; border-radius: 999px;
+      background: rgba(250,204,21,.16); color: #fde68a;
+    }
+    .movie-del {
+      background: transparent; border: 0; color: rgba(255,255,255,.5);
+      cursor: pointer; font-size: 20px; padding: 4px 8px; border-radius: 8px; line-height: 1;
+    }
+    .movie-del:hover { color: #ff6b6b; background: rgba(255,107,107,.12); }
+
+    .empty { text-align: center; padding: 34px 10px; opacity: .6; font-size: 14px; }
+
+    /* ---------- НАСТРОЙКИ ---------- */
+    .settings-inner { max-width: 720px; margin: 0 auto; padding: 112px 16px 120px; }
+    .settings-inner h1 {
+      margin: 0 0 20px; font-size: clamp(24px, 4vw, 34px);
+      text-align: center; text-shadow: 0 0 24px rgba(255,255,255,.3);
+    }
+    .settings-section {
+      margin-bottom: 22px; padding: 18px; border-radius: 22px;
+      background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.14);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 16px 40px rgba(0,0,0,.28);
+    }
+    .settings-section h2 {
+      margin: 0 0 14px; font-size: 15px; font-weight: 700;
+      letter-spacing: 0.01em; opacity: .9;
+    }
+    .theme-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .theme-card {
+      position: relative; display: flex; flex-direction: column; gap: 8px; padding: 10px;
+      border-radius: 18px; background: rgba(255,255,255,.05);
+      border: 1.5px solid rgba(255,255,255,.14); cursor: pointer;
+      text-align: left; color: #fff; transition: transform .15s ease, border-color .2s ease, background .2s ease;
+    }
+    .theme-card:hover { transform: translateY(-2px); background: rgba(255,255,255,.09); }
+    .theme-card.active {
+      border-color: #facc15;
+      box-shadow: 0 0 0 1px rgba(250,204,21,.45), 0 12px 30px rgba(250,204,21,.16);
+      background: rgba(255,255,255,.09);
+    }
+    .theme-preview {
+      position: relative; height: 86px; border-radius: 12px; overflow: hidden;
+      border: 1px solid rgba(255,255,255,.14);
+    }
+    .theme-preview svg { width: 100%; height: 100%; display: block; }
+    .theme-check {
+      position: absolute; top: 8px; right: 8px; width: 22px; height: 22px;
+      border-radius: 50%; background: #facc15; color: #111; font-size: 13px; font-weight: 900;
+      display: none; align-items: center; justify-content: center;
+      box-shadow: 0 4px 12px rgba(0,0,0,.4);
+    }
+    .theme-card.active .theme-check { display: flex; }
+    .theme-name { font-size: 14px; font-weight: 700; line-height: 1.2; }
+    .theme-desc { font-size: 12px; opacity: .65; line-height: 1.35; }
+
+    .setting-row {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 10px 2px;
+    }
+    .setting-row + .setting-row { border-top: 1px solid rgba(255,255,255,.08); }
+    .setting-label { font-size: 14px; font-weight: 600; }
+    .setting-sub { font-size: 12px; opacity: .6; margin-top: 2px; }
+
+    .switch {
+      position: relative; width: 50px; height: 30px; border-radius: 999px; border: 0;
+      background: rgba(255,255,255,.2); cursor: pointer; padding: 0; flex-shrink: 0;
+      transition: background .2s ease;
+    }
+    .switch::after {
+      content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px;
+      border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.35);
+      transition: transform .2s ease;
+    }
+    .switch.on { background: #22c55e; }
+    .switch.on::after { transform: translateX(20px); }
+
+    .danger-btn {
+      padding: 10px 16px; border-radius: 12px;
+      border: 1px solid rgba(255,107,107,0.45);
+      background: rgba(255,107,107,0.14); color: #fecaca;
+      font-size: 13px; font-weight: 700; cursor: pointer; transition: .15s;
+    }
+    .danger-btn:hover { background: rgba(255,107,107,0.25); color: #fff; }
+
+    /* ---------- iOS-style таб-бар ---------- */
+    .tabbar {
+      position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+      transform: translateX(-50%); display: flex; gap: 4px; padding: 6px;
+      background: rgba(18,18,32,0.78);
+      backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%);
+      border-radius: 999px; border: 1px solid rgba(255,255,255,0.15);
+      box-shadow: 0 14px 44px rgba(0,0,0,0.55); z-index: 100;
+    }
+    .tab {
+      display: flex; align-items: center; gap: 7px; padding: 10px 20px;
+      border: 0; border-radius: 999px; background: transparent;
+      color: rgba(255,255,255,0.6); cursor: pointer; font-weight: 600; font-size: 14px;
+      transition: background .2s, color .2s; white-space: nowrap;
+    }
+    .tab:hover { color: rgba(255,255,255,0.9); }
+    .tab.active { background: rgba(255,255,255,0.17); color: #fff; }
+    .tab-icon { font-size: 16px; line-height: 1; }
+
+    @media (max-width: 1100px) {
+      .widgets-corner {
+        position: static; width: 100%; display: flex; justify-content: center;
+        flex-wrap: wrap; gap: 14px; margin-top: 8px;
+      }
+      .widget { width: min(100%, 240px); }
+      .home-center { min-height: auto; padding: 112px 18px 116px; }
+    }
+    @media (max-width: 560px) {
+      .theme-grid { grid-template-columns: 1fr; }
+      .tab { padding: 9px 12px; font-size: 13px; gap: 5px; }
+      .tab-icon { font-size: 15px; }
+      .widgets-corner { flex-direction: column; align-items: center; }
+    }
+    @media (max-width: 460px) {
+      .countdown { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+      .num { font-size: 26px; }
+      .hero-card { padding: 20px 16px; }
+      .garland { height: 100px; }
+    }
+  </style>
+</head>
+<body data-theme="aurora">
+  <canvas id="bg-canvas"></canvas>
+  <canvas id="c"></canvas>
+
+  <div class="garland" id="garland" aria-hidden="true">
+    <svg class="garland-wire" id="garlandWire" preserveAspectRatio="none"></svg>
+    <div id="garlandBulbs"></div>
+  </div>
+
+  <div class="wrap">
+    <!-- ГЛАВНАЯ -->
+    <section class="page active" id="page-home">
+      <div class="home-center">
+        <div class="title-block">
+          <span class="timer-badge">🎄 Новый год уже близко</span>
+          <h1>До Нового года</h1>
+        </div>
+
+        <div id="countdown" class="countdown"></div>
+
+        <div class="hero-card">
+          <span class="hero-pill">✨ Предсказание</span>
+          <p id="wish" class="wish">Нажми кнопку — получишь новогоднее предсказание</p>
+          <div class="btns">
+            <button class="primary btn-wish" id="wishBtn">✨ Пожелание</button>
+            <button class="primary btn-fire" id="fireBtn">🎆 Салют</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="widgets-corner">
+        <div class="widget">
+          <div class="widget-head">
+            <b>🎬 Хочу посмотреть</b>
+            <span class="widget-count" id="widgetCount"></span>
+          </div>
+          <div class="widget-list" id="widgetList"></div>
+          <div class="widget-footer">
+            <div class="widget-progress">
+              <div class="widget-progress-fill" id="widgetProgress"></div>
+            </div>
+            <div class="widget-more" id="widgetMore"></div>
+          </div>
+        </div>
+
+        <div class="widget">
+          <div class="widget-head">
+            <b>🎯 Новогодние дела</b>
+            <span class="widget-count" id="todoWidgetCount"></span>
+          </div>
+          <div class="widget-list" id="todoWidgetList"></div>
+          <div class="widget-footer">
+            <div class="widget-progress">
+              <div class="widget-progress-fill" id="todoWidgetProgress"></div>
+            </div>
+            <div class="widget-more" id="todoWidgetMore"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ФИЛЬМЫ -->
+    <section class="page" id="page-movies">
+      <div class="movies-inner">
+        <h1>🎬 Что посмотреть</h1>
+
+        <div class="folders-bar" id="foldersBar"></div>
+
+        <form class="add-form" id="addForm" autocomplete="off">
+          <input type="text" id="movieInput" placeholder="Название фильма..." maxlength="80" autocomplete="off">
+          <select id="movieFolderSelect" title="Папка"></select>
+          <button type="submit" aria-label="Добавить">+</button>
+        </form>
+
+        <div class="filters" id="filters">
+          <button type="button" class="filter active" data-filter="all">Все</button>
+          <button type="button" class="filter" data-filter="want">Хочу</button>
+          <button type="button" class="filter" data-filter="watched">Посмотрел</button>
+        </div>
+
+        <div class="movie-list" id="movieList"></div>
+      </div>
+    </section>
+
+    <!-- ДЕЛА -->
+    <section class="page" id="page-todos">
+      <div class="movies-inner">
+        <h1>🎯 Новогодние дела</h1>
+        <form class="add-form" id="todoForm" autocomplete="off">
+          <input type="text" id="todoInput" placeholder="Что нужно сделать?..." maxlength="90" autocomplete="off">
+          <button type="submit" aria-label="Добавить">+</button>
+        </form>
+        <div class="filters" id="todoFilters">
+          <button type="button" class="filter active" data-filter="all">Все</button>
+          <button type="button" class="filter" data-filter="want">В планах</button>
+          <button type="button" class="filter" data-filter="done">Готово</button>
+        </div>
+        <div class="movie-list" id="todoList"></div>
+      </div>
+    </section>
+
+    <!-- НАСТРОЙКИ -->
+    <section class="page" id="page-settings">
+      <div class="settings-inner">
+        <h1>⚙️ Настройки</h1>
+
+        <div class="settings-section">
+          <h2>🎨 Фон приложения</h2>
+          <div class="theme-grid" id="themeGrid">
+            <button type="button" class="theme-card" data-theme="aurora">
+              <span class="theme-check">✓</span>
+              <div class="theme-preview">
+                <svg viewBox="0 0 240 90" preserveAspectRatio="none">
+                  <defs>
+                    <linearGradient id="g-aurora" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="#020617"/><stop offset="55%" stop-color="#071330"/><stop offset="100%" stop-color="#0f172a"/>
+                    </linearGradient>
+                    <linearGradient id="g-aurora-wave" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0%" stop-color="#10b981" stop-opacity="0"/>
+                      <stop offset="35%" stop-color="#34d399" stop-opacity="0.85"/>
+                      <stop offset="65%" stop-color="#22d3ee" stop-opacity="0.8"/>
+                      <stop offset="100%" stop-color="#a855f7" stop-opacity="0"/>
+                    </linearGradient>
+                  </defs>
+                  <rect width="240" height="90" fill="url(#g-aurora)"/>
+                  <path d="M0,55 C50,18 95,72 145,32 C180,5 215,45 240,28 L240,90 L0,90 Z" fill="url(#g-aurora-wave)" opacity="0.65"/>
+                  <path d="M0,68 C60,38 110,82 170,48 C200,32 225,55 240,46 L240,90 L0,90 Z" fill="url(#g-aurora-wave)" opacity="0.4"/>
+                  <circle cx="48" cy="20" r="1.4" fill="#fff" opacity="0.8"/><circle cx="188" cy="16" r="1.2" fill="#fff" opacity="0.7"/>
+                </svg>
+              </div>
+              <div class="theme-name">Северное сияние</div>
+              <div class="theme-desc">Индиго, изумрудные и бирюзовые волны</div>
+            </button>
+
+            <button type="button" class="theme-card" data-theme="sunset">
+              <span class="theme-check">✓</span>
+              <div class="theme-preview">
+                <svg viewBox="0 0 240 90" preserveAspectRatio="none">
+                  <defs>
+                    <linearGradient id="g-sunset" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="#040814"/><stop offset="48%" stop-color="#161038"/>
+                      <stop offset="78%" stop-color="#43143b"/><stop offset="100%" stop-color="#7c2d12"/>
+                    </linearGradient>
+                    <radialGradient id="g-sun" cx="50%" cy="95%" r="55%">
+                      <stop offset="0%" stop-color="#fb923c" stop-opacity="0.85"/>
+                      <stop offset="50%" stop-color="#f472b6" stop-opacity="0.3"/>
+                      <stop offset="100%" stop-color="#fb923c" stop-opacity="0"/>
+                    </radialGradient>
+                  </defs>
+                  <rect width="240" height="90" fill="url(#g-sunset)"/>
+                  <ellipse cx="120" cy="92" rx="120" ry="42" fill="url(#g-sun)"/>
+                  <path d="M0,78 Q60,66 120,78 T240,74 L240,90 L0,90 Z" fill="#090d1c" opacity="0.88"/>
+                </svg>
+              </div>
+              <div class="theme-name">Морозный закат</div>
+              <div class="theme-desc">Тёплый горизонт и холодные сугробы</div>
+            </button>
+
+            <button type="button" class="theme-card" data-theme="space">
+              <span class="theme-check">✓</span>
+              <div class="theme-preview">
+                <svg viewBox="0 0 240 90" preserveAspectRatio="none">
+                  <defs>
+                    <linearGradient id="g-space" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="#020010"/><stop offset="55%" stop-color="#0b0726"/><stop offset="100%" stop-color="#1b103b"/>
+                    </linearGradient>
+                    <radialGradient id="g-tree" cx="50%" cy="100%" r="60%">
+                      <stop offset="0%" stop-color="#facc15" stop-opacity="0.55"/>
+                      <stop offset="60%" stop-color="#a855f7" stop-opacity="0.16"/>
+                      <stop offset="100%" stop-color="#020010" stop-opacity="0"/>
+                    </radialGradient>
+                  </defs>
+                  <rect width="240" height="90" fill="url(#g-space)"/>
+                  <ellipse cx="120" cy="90" rx="95" ry="40" fill="url(#g-tree)"/>
+                  <polygon points="120,34 102,68 138,68" fill="#0f2922" stroke="#facc15" stroke-width="1.2" opacity="0.9"/>
+                  <circle cx="120" cy="42" r="1.8" fill="#fde047"/><circle cx="113" cy="55" r="1.4" fill="#38bdf8"/>
+                  <circle cx="127" cy="58" r="1.4" fill="#f472b6"/><circle cx="118" cy="65" r="1.3" fill="#4ade80"/>
+                  <circle cx="40" cy="20" r="1.1" fill="#fff" opacity="0.8"/><circle cx="195" cy="26" r="1.1" fill="#fff" opacity="0.75"/>
+                  <circle cx="170" cy="14" r="0.9" fill="#c4b5fd" opacity="0.8"/>
+                </svg>
+              </div>
+              <div class="theme-name">Космос и ёлка</div>
+              <div class="theme-desc">Звёзды, туманность и тёплые огни</div>
+            </button>
+
+            <button type="button" class="theme-card" data-theme="glass">
+              <span class="theme-check">✓</span>
+              <div class="theme-preview">
+                <svg viewBox="0 0 240 90" preserveAspectRatio="none">
+                  <defs>
+                    <linearGradient id="g-glass" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stop-color="#090b10"/><stop offset="50%" stop-color="#141923"/><stop offset="100%" stop-color="#0c0f15"/>
+                    </linearGradient>
+                    <radialGradient id="g-glass-glow" cx="70%" cy="30%" r="60%">
+                      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.14"/><stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+                    </radialGradient>
+                  </defs>
+                  <rect width="240" height="90" fill="url(#g-glass)"/>
+                  <rect width="240" height="90" fill="url(#g-glass-glow)"/>
+                  <circle cx="165" cy="28" r="20" fill="#fff" opacity="0.05"/>
+                  <circle cx="58" cy="64" r="26" fill="#9ca3af" opacity="0.06"/>
+                </svg>
+              </div>
+              <div class="theme-name">Стеклянный минимал</div>
+              <div class="theme-desc">Графит, мягкие блики и боке</div>
+            </button>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <h2>✨ Эффекты</h2>
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">Снегопад</div>
+              <div class="setting-sub">Падающий снег на фоне</div>
+            </div>
+            <button type="button" class="switch on" id="snowSwitch" aria-label="Снегопад"></button>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <h2>🗂 Данные</h2>
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">Список фильмов</div>
+              <div class="setting-sub">Очистить фильмы и папки</div>
+            </div>
+            <button type="button" class="danger-btn" id="clearMoviesBtn">Очистить</button>
+          </div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">Список дел</div>
+              <div class="setting-sub">Очистить все новогодние дела</div>
+            </div>
+            <button type="button" class="danger-btn" id="clearTodosBtn">Очистить</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <nav class="tabbar" role="tablist">
+    <button class="tab active" data-tab="home" role="tab"><span class="tab-icon">🎄</span><span class="tab-label">Главная</span></button>
+    <button class="tab" data-tab="movies" role="tab"><span class="tab-icon">🎬</span><span class="tab-label">Фильмы</span></button>
+    <button class="tab" data-tab="todos" role="tab"><span class="tab-icon">🎯</span><span class="tab-label">Дела</span></button>
+    <button class="tab" data-tab="settings" role="tab"><span class="tab-icon">⚙️</span><span class="tab-label">Настройки</span></button>
+  </nav>
+
+  <script>
+    /* ---------- Гирлянда ---------- */
+    const garlandWire = document.getElementById('garlandWire');
+    const garlandBulbs = document.getElementById('garlandBulbs');
+    const BULB_COLORS = [
+      ['#f87171', '#991b1b'], ['#fbbf24', '#b45309'], ['#34d399', '#047857'],
+      ['#38bdf8', '#0369a1'], ['#c084fc', '#6b21a8'], ['#fb7185', '#9f1239']
+    ];
+    function buildGarland() {
+      const W = window.innerWidth;
+      const swags = Math.max(3, Math.round(W / 210));
+      const segW = W / swags;
+      const topY = 10;
+      const drop = Math.min(46, Math.max(28, W / 26));
+      const Hsvg = topY + drop + 46;
+      let d = `M 0 ${topY}`;
+      for (let i = 0; i < swags; i++) {
+        const x0 = i * segW, x1 = (i + 1) * segW;
+        d += ` Q ${(x0 + segW / 2).toFixed(1)} ${(topY + 2 * drop).toFixed(1)}, ${x1.toFixed(1)} ${topY}`;
+      }
+      garlandWire.setAttribute('viewBox', `0 0 ${W} ${Hsvg}`);
+      garlandWire.innerHTML = `
+        <path d="${d}" fill="none" stroke="#0b1020" stroke-width="4" stroke-linecap="round"/>
+        <path d="${d}" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="1.3" stroke-linecap="round"/>
+      `;
+      garlandBulbs.innerHTML = '';
+      const frag = document.createDocumentFragment();
+      let bulbIndex = 0;
+      for (let i = 0; i < swags; i++) {
+        const x0 = i * segW;
+        const count = Math.max(3, Math.round(segW / 46));
+        for (let j = 1; j <= count; j++) {
+          const t = j / (count + 1);
+          const x = x0 + t * segW;
+          const y = topY + 4 * drop * t * (1 - t);
+          const [c, cDark] = BULB_COLORS[bulbIndex % BULB_COLORS.length];
+          bulbIndex++;
+          const bulb = document.createElement('span');
+          bulb.className = 'garland-bulb';
+          bulb.style.left = x + 'px';
+          bulb.style.top = (y - 2) + 'px';
+          bulb.style.setProperty('--c', c);
+          bulb.style.setProperty('--c-dark', cDark);
+          bulb.style.setProperty('--dur', (2.2 + Math.random() * 1.8).toFixed(2) + 's');
+          bulb.style.setProperty('--delay', (-Math.random() * 3).toFixed(2) + 's');
+          frag.appendChild(bulb);
+        }
+      }
+      garlandBulbs.appendChild(frag);
+    }
+    buildGarland();
+    window.addEventListener('resize', buildGarland);
+
+    /* ---------- Настройки ---------- */
+    const SETTINGS_KEY = 'newyear_settings_v1';
+    const VALID_THEMES = ['aurora', 'sunset', 'space', 'glass'];
+    let settings = loadSettings();
+    function loadSettings() {
+      try {
+        const raw = localStorage.getItem(SETTINGS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return { bg: VALID_THEMES.includes(parsed.bg) ? parsed.bg : 'aurora', snow: parsed.snow !== false };
+        }
+      } catch (e) { console.warn('loadSettings:', e); }
+      return { bg: 'aurora', snow: true };
+    }
+    function saveSettings() {
+      try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); }
+      catch (e) { console.warn('saveSettings:', e); }
+    }
+    function applyTheme() {
+      document.body.dataset.theme = settings.bg;
+      document.querySelectorAll('.theme-card').forEach(card => {
+        card.classList.toggle('active', card.dataset.theme === settings.bg);
+      });
+      const sw = document.getElementById('snowSwitch');
+      if (sw) sw.classList.toggle('on', settings.snow);
+    }
+    document.querySelectorAll('.theme-card').forEach(card => {
+      card.addEventListener('click', () => { settings.bg = card.dataset.theme; applyTheme(); saveSettings(); });
+    });
+    document.getElementById('snowSwitch').addEventListener('click', () => {
+      settings.snow = !settings.snow; applyTheme(); saveSettings();
+    });
+
+    /* ---------- Canvas ---------- */
+    const bgCanvas = document.getElementById('bg-canvas');
+    const bgCtx = bgCanvas.getContext('2d');
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+    let W, H;
+    function resize() {
+      W = bgCanvas.width = canvas.width = window.innerWidth;
+      H = bgCanvas.height = canvas.height = window.innerHeight;
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    const SNOW_COUNT = 150;
+    const snow = Array.from({ length: SNOW_COUNT }, () => ({
+      x: Math.random() * W, y: Math.random() * H,
+      r: Math.random() * 1.8 + 0.6, s: Math.random() * 1.2 + 0.5, d: Math.random() * 0.6 - 0.3
+    }));
+    const bgStars = Array.from({ length: 90 }, () => ({
+      x: Math.random(), y: Math.random() * 0.75, r: Math.random() * 1.4 + 0.4,
+      phase: Math.random() * Math.PI * 2, speed: Math.random() * 1.2 + 0.4
+    }));
+    const bokeh = Array.from({ length: 14 }, () => ({
+      x: Math.random(), y: Math.random(), r: Math.random() * 90 + 40,
+      phase: Math.random() * Math.PI * 2, speed: Math.random() * 0.004 + 0.0015
+    }));
+    const treeLights = [
+      { u: 0.50, v: 0.16, c: '#fde047', r: 3.2 }, { u: 0.43, v: 0.27, c: '#38bdf8', r: 2.2 },
+      { u: 0.57, v: 0.29, c: '#f472b6', r: 2.2 }, { u: 0.36, v: 0.40, c: '#4ade80', r: 2.3 },
+      { u: 0.50, v: 0.42, c: '#facc15', r: 2.5 }, { u: 0.64, v: 0.41, c: '#a78bfa', r: 2.3 },
+      { u: 0.30, v: 0.54, c: '#f472b6', r: 2.4 }, { u: 0.44, v: 0.55, c: '#38bdf8', r: 2.4 },
+      { u: 0.56, v: 0.56, c: '#fde047', r: 2.6 }, { u: 0.70, v: 0.54, c: '#4ade80', r: 2.4 },
+      { u: 0.25, v: 0.67, c: '#facc15', r: 2.4 }, { u: 0.38, v: 0.68, c: '#a78bfa', r: 2.4 },
+      { u: 0.50, v: 0.69, c: '#f472b6', r: 2.6 }, { u: 0.62, v: 0.68, c: '#38bdf8', r: 2.4 },
+      { u: 0.75, v: 0.66, c: '#fde047', r: 2.4 }
+    ];
+    const fireworks = [];
+    function spawnFirework(x = Math.random() * W, y = Math.random() * H * 0.6 + 50) {
+      const color = `hsl(${Math.random() * 360}, 100%, 60%)`;
+      for (let i = 0; i < 70; i++) {
+        const a = Math.random() * Math.PI * 2, sp = Math.random() * 4 + 1;
+        fireworks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, color, size: Math.random() * 2 + 1 });
+      }
+    }
+
+    function drawBackground(t) {
+      const theme = settings.bg;
+      bgCtx.clearRect(0, 0, W, H);
+      if (theme === 'aurora') {
+        bgCtx.save(); bgCtx.globalCompositeOperation = 'lighter';
+        for (let layer = 0; layer < 3; layer++) {
+          const baseY = H * (0.30 + layer * 0.12), amp = H * (0.09 + layer * 0.02), speed = 0.00045 * (layer + 1);
+          const grad = bgCtx.createLinearGradient(0, 0, W, 0);
+          if (layer === 0) {
+            grad.addColorStop(0, 'rgba(16,185,129,0)'); grad.addColorStop(0.35, 'rgba(52,211,153,0.22)');
+            grad.addColorStop(0.7, 'rgba(34,211,238,0.22)'); grad.addColorStop(1, 'rgba(168,85,247,0)');
+          } else if (layer === 1) {
+            grad.addColorStop(0, 'rgba(168,85,247,0)'); grad.addColorStop(0.3, 'rgba(139,92,246,0.18)');
+            grad.addColorStop(0.65, 'rgba(34,211,238,0.18)'); grad.addColorStop(1, 'rgba(16,185,129,0)');
+          } else {
+            grad.addColorStop(0, 'rgba(34,211,238,0)'); grad.addColorStop(0.5, 'rgba(16,185,129,0.14)');
+            grad.addColorStop(1, 'rgba(59,130,246,0)');
+          }
+          bgCtx.beginPath(); bgCtx.moveTo(0, H);
+          for (let x = 0; x <= W; x += 24) {
+            const norm = x / W;
+            const y = baseY + Math.sin(norm * 6.2 + t * speed + layer * 1.7) * amp
+              + Math.sin(norm * 13.5 - t * speed * 1.4 + layer) * (amp * 0.32);
+            bgCtx.lineTo(x, y);
+          }
+          bgCtx.lineTo(W, H); bgCtx.closePath(); bgCtx.fillStyle = grad; bgCtx.fill();
+        }
+        drawStars(t); bgCtx.restore();
+      } else if (theme === 'sunset') {
+        const horizon = bgCtx.createRadialGradient(W * 0.5, H * 0.96, 10, W * 0.5, H * 0.96, Math.max(W, H) * 0.55);
+        horizon.addColorStop(0, 'rgba(251,146,60,0.36)'); horizon.addColorStop(0.45, 'rgba(244,114,182,0.16)');
+        horizon.addColorStop(1, 'rgba(4,8,20,0)'); bgCtx.fillStyle = horizon; bgCtx.fillRect(0, 0, W, H);
+        drawStars(t, 0.55);
+        drawHill(H * 0.86, H * 0.045, 0.0022, 0.4, '#0b1022');
+        drawHill(H * 0.92, H * 0.032, 0.0034, 1.8, '#060a16');
+        drawHill(H * 0.97, H * 0.022, 0.0046, 3.2, '#03050c');
+      } else if (theme === 'space') {
+        const neb1 = bgCtx.createRadialGradient(W * 0.25, H * 0.32, 10, W * 0.25, H * 0.32, Math.max(W, H) * 0.42);
+        neb1.addColorStop(0, 'rgba(124,58,237,0.20)'); neb1.addColorStop(0.55, 'rgba(56,189,248,0.08)');
+        neb1.addColorStop(1, 'rgba(2,0,16,0)'); bgCtx.fillStyle = neb1; bgCtx.fillRect(0, 0, W, H);
+        const neb2 = bgCtx.createRadialGradient(W * 0.78, H * 0.65, 10, W * 0.78, H * 0.65, Math.max(W, H) * 0.45);
+        neb2.addColorStop(0, 'rgba(168,85,247,0.16)'); neb2.addColorStop(1, 'rgba(2,0,16,0)');
+        bgCtx.fillStyle = neb2; bgCtx.fillRect(0, 0, W, H);
+        drawStars(t, 1);
+        const glow = bgCtx.createRadialGradient(W * 0.5, H * 1.02, 20, W * 0.5, H * 1.02, Math.min(W, H) * 0.55);
+        glow.addColorStop(0, 'rgba(250,204,21,0.20)'); glow.addColorStop(0.5, 'rgba(168,85,247,0.08)');
+        glow.addColorStop(1, 'rgba(2,0,16,0)'); bgCtx.fillStyle = glow; bgCtx.fillRect(0, 0, W, H);
+        drawTree(t);
+      } else if (theme === 'glass') {
+        const cx = W * (0.65 + Math.sin(t * 0.00035) * 0.12), cy = H * (0.32 + Math.cos(t * 0.00028) * 0.10);
+        const spot = bgCtx.createRadialGradient(cx, cy, 10, cx, cy, Math.max(W, H) * 0.55);
+        spot.addColorStop(0, 'rgba(255,255,255,0.085)'); spot.addColorStop(0.5, 'rgba(148,163,184,0.035)');
+        spot.addColorStop(1, 'rgba(0,0,0,0)'); bgCtx.fillStyle = spot; bgCtx.fillRect(0, 0, W, H);
+        bgCtx.save();
+        for (const b of bokeh) {
+          const bx = b.x * W + Math.sin(t * b.speed + b.phase) * 26;
+          const by = b.y * H + Math.cos(t * b.speed * 0.8 + b.phase) * 22;
+          const g = bgCtx.createRadialGradient(bx, by, 2, bx, by, b.r);
+          g.addColorStop(0, 'rgba(255,255,255,0.035)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+          bgCtx.fillStyle = g; bgCtx.beginPath(); bgCtx.arc(bx, by, b.r, 0, Math.PI * 2); bgCtx.fill();
+        }
+        bgCtx.restore();
+      }
+    }
+    function drawStars(t, opacity = 0.8) {
+      for (const s of bgStars) {
+        const twinkle = 0.45 + 0.55 * Math.sin(t * 0.001 * s.speed + s.phase);
+        bgCtx.globalAlpha = twinkle * opacity; bgCtx.fillStyle = '#e2e8f0';
+        bgCtx.beginPath(); bgCtx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2); bgCtx.fill();
+      }
+      bgCtx.globalAlpha = 1;
+    }
+    function drawHill(baseY, amp, freq, phase, color) {
+      bgCtx.beginPath(); bgCtx.moveTo(0, H);
+      for (let x = 0; x <= W; x += 20) {
+        const y = baseY + Math.sin(x * freq + phase) * amp + Math.cos(x * freq * 0.45) * (amp * 0.4);
+        bgCtx.lineTo(x, y);
+      }
+      bgCtx.lineTo(W, H); bgCtx.closePath(); bgCtx.fillStyle = color; bgCtx.fill();
+    }
+    function drawTree(t) {
+      const cx = W * 0.5, baseY = H * 0.90, topY = H * 0.22, spread = Math.min(W * 0.16, H * 0.17);
+      bgCtx.save(); bgCtx.beginPath(); bgCtx.moveTo(cx, topY);
+      bgCtx.lineTo(cx + spread, baseY); bgCtx.lineTo(cx - spread, baseY); bgCtx.closePath();
+      const treeGrad = bgCtx.createLinearGradient(cx, topY, cx, baseY);
+      treeGrad.addColorStop(0, 'rgba(16,185,129,0.22)'); treeGrad.addColorStop(1, 'rgba(6,78,59,0.42)');
+      bgCtx.fillStyle = treeGrad; bgCtx.fill();
+      bgCtx.strokeStyle = 'rgba(250,204,21,0.35)'; bgCtx.lineWidth = 1.5; bgCtx.stroke();
+      bgCtx.globalCompositeOperation = 'lighter';
+      treeLights.forEach((pt, idx) => {
+        const x = W * pt.u, y = H * pt.v * 0.9 + H * 0.06;
+        const pulse = 0.65 + 0.35 * Math.sin(t * 0.003 + idx * 1.1);
+        bgCtx.globalAlpha = pulse; bgCtx.fillStyle = pt.c;
+        bgCtx.beginPath(); bgCtx.arc(x, y, pt.r * (0.9 + 0.2 * pulse), 0, Math.PI * 2); bgCtx.fill();
+        const halo = bgCtx.createRadialGradient(x, y, 0, x, y, pt.r * 6);
+        halo.addColorStop(0, pt.c); halo.addColorStop(1, 'rgba(0,0,0,0)');
+        bgCtx.globalAlpha = 0.25 * pulse; bgCtx.fillStyle = halo;
+        bgCtx.beginPath(); bgCtx.arc(x, y, pt.r * 6, 0, Math.PI * 2); bgCtx.fill();
+      });
+      bgCtx.restore();
+    }
+
+    function animate(now) {
+      const t = now;
+      drawBackground(t);
+      ctx.clearRect(0, 0, W, H);
+      if (settings.snow) {
+        ctx.fillStyle = 'rgba(255,255,255,.85)';
+        for (const p of snow) {
+          p.y += p.s; p.x += p.d;
+          if (p.y > H + 5) { p.y = -5; p.x = Math.random() * W; }
+          if (p.x < -5) p.x = W + 5;
+          if (p.x > W + 5) p.x = -5;
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+      for (let i = fireworks.length - 1; i >= 0; i--) {
+        const p = fireworks[i];
+        p.x += p.vx; p.y += p.vy; p.vy += 0.03; p.life -= 0.012;
+        if (p.life <= 0) { fireworks.splice(i, 1); continue; }
+        ctx.globalAlpha = Math.max(0, p.life); ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      requestAnimationFrame(animate);
+    }
+
+    /* ---------- Таймер ---------- */
+    const countdownEl = document.getElementById('countdown');
+    const pad = (n) => String(n).padStart(2, '0');
+    function tick() {
+      const now = new Date();
+      let target = new Date(now.getFullYear() + 1, 0, 1);
+      let diff = target - now;
+      if (diff < 0) { target = new Date(now.getFullYear() + 2, 0, 1); diff = target - now; }
+      const d = Math.floor(diff / 86400000), h = Math.floor(diff / 3600000) % 24;
+      const m = Math.floor(diff / 60000) % 60, s = Math.floor(diff / 1000) % 60;
+      countdownEl.innerHTML = [[d,'дней'],[h,'часов'],[m,'минут'],[s,'секунд']]
+        .map(([v,l]) => `<div class="box"><div class="num">${pad(v)}</div><div class="label">${l}</div></div>`).join('');
+    }
+    tick(); setInterval(tick, 1000);
+
+    /* ---------- Пожелания ---------- */
+    const wishes = [
+      'Пусть Новый год принесёт больше денег, чем проблем!',
+      'В следующем году всё получится. Даже то, что ты откладывал.',
+      'Пусть здоровье будет крепким, а нервы — стальными.',
+      'Желаю, чтобы дедлайн был не сегодня, а вчера.',
+      'Пусть в новом году будет больше поводов для радости и меньше — для седины.',
+      'Счастья, любви и стабильного интернета!',
+      'Пусть все планы сбудутся, а мечты — осуществятся.',
+      'Новый год — новая глава. Начни её с чего-то хорошего.',
+      'Желаю, чтобы удача приходила без записи и не спрашивала документы.',
+      'Пусть праздник будет тёплым, а год — добрым.'
+    ];
+    document.getElementById('wishBtn').addEventListener('click', () => {
+      document.getElementById('wish').textContent = wishes[Math.floor(Math.random() * wishes.length)];
+    });
+    document.getElementById('fireBtn').addEventListener('click', () => {
+      spawnFirework(); setTimeout(spawnFirework, 250); setTimeout(spawnFirework, 500);
+    });
+
+    /* ---------- Табы ---------- */
+    function switchTab(name) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+      document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + name));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    document.querySelectorAll('.tab').forEach(tab => tab.addEventListener('click', () => switchTab(tab.dataset.tab)));
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    }
+
+    /* =====================================================
+       ФИЛЬМЫ + ПАПКИ
+       ===================================================== */
+    const MOVIES_KEY = 'newyear_movies_v2';
+    const FOLDERS_KEY = 'newyear_folders_v1';
+
+    let movies = loadMovies();
+    let folders = loadFolders();
+    let currentFolder = 'all';
+    let currentFilter = 'all';
+
+    function loadFolders() {
+      try {
+        const raw = localStorage.getItem(FOLDERS_KEY);
+        if (raw) {
+          const arr = JSON.parse(raw);
+          if (Array.isArray(arr)) return arr.filter(f => f && typeof f.name === 'string' && f.name);
+        }
+      } catch (e) { console.warn('loadFolders:', e); }
+      return [];
+    }
+    function saveFolders() {
+      try { localStorage.setItem(FOLDERS_KEY, JSON.stringify(folders)); }
+      catch (e) { console.warn('saveFolders:', e); }
+    }
+    function loadMovies() {
+      try {
+        const raw = localStorage.getItem(MOVIES_KEY) || localStorage.getItem('newyear_movies_v1');
+        const arr = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(arr)) return [];
+        return arr.filter(m => m && typeof m.title === 'string' && m.title).map(m => ({
+          ...m, folderId: m.folderId || null
+        }));
+      } catch (e) { console.warn('loadMovies:', e); return []; }
+    }
+    function saveMovies() {
+      try { localStorage.setItem(MOVIES_KEY, JSON.stringify(movies)); }
+      catch (e) { console.warn('saveMovies:', e); }
+    }
+
+    function addFolder(name) {
+      name = String(name || '').trim();
+      if (!name) return;
+      if (folders.some(f => f.name.toLowerCase() === name.toLowerCase())) return;
+      const f = { id: Date.now() + Math.random(), name };
+      folders.push(f);
+      saveFolders();
+      currentFolder = f.id;
+      renderFolders();
+      renderFolderSelect();
+      renderMovies();
+    }
+    function deleteFolder(id) {
+      folders = folders.filter(f => f.id !== id);
+      movies.forEach(m => { if (m.folderId === id) m.folderId = null; });
+      if (currentFolder === id) currentFolder = 'all';
+      saveFolders(); saveMovies();
+      renderFolders(); renderFolderSelect(); renderMovies(); renderMovieWidget();
+    }
+
+    function addMovie(title, folderId = null) {
+      title = String(title || '').trim();
+      if (!title) return;
+      movies.unshift({
+        id: Date.now() + Math.random(),
+        title, watched: false, folderId: folderId || null, addedAt: Date.now()
+      });
+      renderAllMoviesAndWidgets();
+      saveMovies();
+    }
+    function toggleMovie(id) {
+      const m = movies.find(x => x.id === id);
+      if (!m) return;
+      m.watched = !m.watched;
+      renderAllMoviesAndWidgets();
+      saveMovies();
+    }
+    function deleteMovie(id) {
+      movies = movies.filter(x => x.id !== id);
+      renderAllMoviesAndWidgets();
+      saveMovies();
+    }
+
+    const foldersBarEl = document.getElementById('foldersBar');
+    const movieListEl = document.getElementById('movieList');
+    const filterBtns = document.querySelectorAll('#filters .filter');
+    const movieFolderSelect = document.getElementById('movieFolderSelect');
+
+    function renderFolders() {
+      const allCount = movies.length;
+      let html = `
+        <button type="button" class="folder-chip ${currentFolder === 'all' ? 'active' : ''}" data-folder="all">
+          <span>📁 Все</span><span class="count">${allCount}</span>
+        </button>
+      `;
+      folders.forEach(f => {
+        const count = movies.filter(m => m.folderId === f.id).length;
+        html += `
+          <button type="button" class="folder-chip ${currentFolder === f.id ? 'active' : ''}" data-folder="${f.id}">
+            <span>📁 ${escapeHtml(f.name)}</span><span class="count">${count}</span>
+            <span class="folder-del" data-del-folder="${f.id}" title="Удалить папку">×</span>
+          </button>
+        `;
+      });
+      html += `<button type="button" class="folder-chip add-folder" id="addFolderBtn">+ Папка</button>`;
+      foldersBarEl.innerHTML = html;
+    }
+
+    function renderFolderSelect() {
+      let html = `<option value="">Без папки</option>`;
+      folders.forEach(f => { html += `<option value="${f.id}">${escapeHtml(f.name)}</option>`; });
+      const prev = movieFolderSelect.value;
+      movieFolderSelect.innerHTML = html;
+      if (folders.some(f => String(f.id) === String(prev))) {
+        movieFolderSelect.value = prev;
+      } else if (currentFolder !== 'all' && folders.some(f => f.id === currentFolder)) {
+        movieFolderSelect.value = currentFolder;
+      }
+    }
+
+    foldersBarEl.addEventListener('click', (e) => {
+      const del = e.target.closest('[data-del-folder]');
+      if (del) { e.stopPropagation(); deleteFolder(Number(del.dataset.delFolder)); return; }
+      if (e.target.closest('#addFolderBtn')) {
+        const name = prompt('Название папки:');
+        if (name) addFolder(name);
+        return;
+      }
+      const chip = e.target.closest('[data-folder]');
+      if (!chip) return;
+      const val = chip.dataset.folder;
+      currentFolder = val === 'all' ? 'all' : Number(val);
+      renderFolders(); renderMovies(); renderFolderSelect();
+    });
+
+    document.getElementById('addForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = document.getElementById('movieInput');
+      const sel = movieFolderSelect.value;
+      addMovie(input.value, sel ? Number(sel) : null);
+      input.value = ''; input.focus();
+    });
+
+    filterBtns.forEach(b => b.addEventListener('click', () => {
+      filterBtns.forEach(x => x.classList.remove('active'));
+      b.classList.add('active'); currentFilter = b.dataset.filter; renderMovies();
+    }));
+
+    document.getElementById('clearMoviesBtn').addEventListener('click', () => {
+      movies = []; folders = []; currentFolder = 'all';
+      saveMovies(); saveFolders();
+      renderFolders(); renderFolderSelect(); renderAllMoviesAndWidgets();
+    });
+
+    function renderMovies() {
+      let list = movies;
+      if (currentFolder !== 'all') list = list.filter(m => m.folderId === currentFolder);
+      list = list.filter(m => {
+        if (currentFilter === 'want') return !m.watched;
+        if (currentFilter === 'watched') return m.watched;
+        return true;
+      });
+
+      if (!list.length) {
+        movieListEl.innerHTML = `<div class="empty">
+          ${movies.length ? 'Тут пусто 👀' : 'Список пуст. Добавь первый фильм 🎬'}
+        </div>`;
+        return;
+      }
+
+      movieListEl.innerHTML = list.map(m => {
+        const folder = folders.find(f => f.id === m.folderId);
+        return `
+          <div class="movie ${m.watched ? 'watched' : ''}" data-id="${m.id}">
+            <button type="button" class="movie-check" data-action="toggle" title="Отметить">
+              ${m.watched ? '✓' : ''}
+            </button>
+            <div class="movie-info">
+              <div class="movie-title">${escapeHtml(m.title)}</div>
+              <div class="movie-meta">
+                ${folder ? `<span class="movie-folder-tag">📁 ${escapeHtml(folder.name)}</span>` : ''}
+                <span>${new Date(m.addedAt).toLocaleDateString('ru-RU')}</span>
+              </div>
+            </div>
+            <button type="button" class="movie-del" data-action="delete" title="Удалить">×</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    movieListEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      const id = Number(btn.closest('.movie').dataset.id);
+      if (btn.dataset.action === 'toggle') toggleMovie(id);
+      if (btn.dataset.action === 'delete') deleteMovie(id);
+    });
+
+    /* ---------- Виджет фильмов ---------- */
+    const widgetListEl = document.getElementById('widgetList');
+    const widgetCountEl = document.getElementById('widgetCount');
+    const widgetMoreEl = document.getElementById('widgetMore');
+    const widgetProgressEl = document.getElementById('widgetProgress');
+
+    function renderMovieWidget() {
+      const watched = movies.filter(m => m.watched).slice(0, 1);
+      const want = movies.filter(m => !m.watched).slice(0, 2);
+      const totalWant = movies.filter(m => !m.watched).length;
+      const totalWatched = movies.filter(m => m.watched).length;
+      const total = movies.length;
+
+      widgetCountEl.textContent = totalWant ? `${totalWant} в плане` : totalWatched ? 'всё готово ✓' : '';
+      const pct = total ? Math.round((totalWatched / total) * 100) : 0;
+      widgetProgressEl.style.width = pct + '%';
+
+      if (!total) {
+        widgetListEl.innerHTML = `<div class="widget-empty">Пока пусто — загляни во вкладку «Фильмы» 🎬</div>`;
+        widgetMoreEl.textContent = '0 фильмов';
+        return;
+      }
+
+      let html = '';
+      if (watched.length) {
+        html += `
+          <div class="widget-done">
+            <span class="done-badge">✓ готов</span>
+            <span class="done-title">${escapeHtml(watched[0].title)}</span>
+          </div>
+        `;
+      }
+      if (want.length) {
+        if (watched.length) html += `<div class="widget-subtitle">Дальше в плане</div>`;
+        html += want.map((m, i) => `
+          <div class="widget-item">
+            <span class="widget-num">${i + 1}</span>
+            <span class="title">${escapeHtml(m.title)}</span>
+          </div>
+        `).join('');
+      }
+      widgetListEl.innerHTML = html;
+
+      const shown = watched.length + want.length;
+      const remaining = total - shown;
+      if (remaining > 0) widgetMoreEl.textContent = `и ещё ${remaining}...`;
+      else widgetMoreEl.textContent = totalWatched === total ? 'Все фильмы просмотрены 🎉' : `Всего в списке: ${total}`;
+    }
+
+    function renderAllMoviesAndWidgets() {
+      renderFolders(); renderFolderSelect(); renderMovies(); renderMovieWidget();
+      renderTodos(); renderTodoWidget();
+    }
+
+    /* =====================================================
+       ДЕЛА
+       ===================================================== */
+    const TODOS_KEY = 'newyear_todos_v1';
+    const SEED_TODOS = ['Нарядить ёлку', 'Купить подарки', 'Составить меню на праздник', 'Посмотреть новогодний фильм', 'Загадать желание'];
+    let todos = loadTodos();
+    let currentTodoFilter = 'all';
+
+    function loadTodos() {
+      try {
+        const raw = localStorage.getItem(TODOS_KEY);
+        if (raw) {
+          const arr = JSON.parse(raw);
+          if (Array.isArray(arr)) return arr.filter(t => t && typeof t.title === 'string' && t.title);
+        }
+      } catch (e) { console.warn('loadTodos:', e); }
+      return SEED_TODOS.map((title, i) => ({ id: Date.now() + i + Math.random(), title, done: false, addedAt: Date.now() - i * 1000 }));
+    }
+    function saveTodos() {
+      try { localStorage.setItem(TODOS_KEY, JSON.stringify(todos)); }
+      catch (e) { console.warn('saveTodos:', e); }
+    }
+    function addTodo(title) {
+      title = String(title || '').trim();
+      if (!title) return;
+      todos.unshift({ id: Date.now() + Math.random(), title, done: false, addedAt: Date.now() });
+      renderAllTodosAndWidget(); saveTodos();
+    }
+    function toggleTodo(id) {
+      const t = todos.find(x => x.id === id);
+      if (!t) return; t.done = !t.done; renderAllTodosAndWidget(); saveTodos();
+    }
+    function deleteTodo(id) {
+      todos = todos.filter(x => x.id !== id); renderAllTodosAndWidget(); saveTodos();
+    }
+
+    const todoListEl = document.getElementById('todoList');
+    const todoFilterBtns = document.querySelectorAll('#todoFilters .filter');
+    document.getElementById('todoForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = document.getElementById('todoInput');
+      addTodo(input.value); input.value = ''; input.focus();
+    });
+    todoFilterBtns.forEach(b => b.addEventListener('click', () => {
+      todoFilterBtns.forEach(x => x.classList.remove('active'));
+      b.classList.add('active'); currentTodoFilter = b.dataset.filter; renderTodos();
+    }));
+    document.getElementById('clearTodosBtn').addEventListener('click', () => {
+      todos = []; renderAllTodosAndWidget(); saveTodos();
+    });
+
+    function renderTodos() {
+      const list = todos.filter(t => {
+        if (currentTodoFilter === 'want') return !t.done;
+        if (currentTodoFilter === 'done') return t.done;
+        return true;
+      });
+      if (!list.length) {
+        todoListEl.innerHTML = `<div class="empty">${todos.length ? 'Тут пусто 👀' : 'Список пуст. Добавь первое дело 🎯'}</div>`;
+        return;
+      }
+      todoListEl.innerHTML = list.map(t => `
+        <div class="movie ${t.done ? 'watched' : ''}" data-id="${t.id}">
+          <button type="button" class="movie-check" data-action="toggle" title="Отметить">${t.done ? '✓' : ''}</button>
+          <div class="movie-info">
+            <div class="movie-title">${escapeHtml(t.title)}</div>
+            <div class="movie-meta"><span>${new Date(t.addedAt).toLocaleDateString('ru-RU')}</span></div>
+          </div>
+          <button type="button" class="movie-del" data-action="delete" title="Удалить">×</button>
+        </div>
+      `).join('');
+    }
+    todoListEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      const id = Number(btn.closest('.movie').dataset.id);
+      if (btn.dataset.action === 'toggle') toggleTodo(id);
+      if (btn.dataset.action === 'delete') deleteTodo(id);
+    });
+
+    const todoWidgetListEl = document.getElementById('todoWidgetList');
+    const todoWidgetCountEl = document.getElementById('todoWidgetCount');
+    const todoWidgetMoreEl = document.getElementById('todoWidgetMore');
+    const todoWidgetProgressEl = document.getElementById('todoWidgetProgress');
+
+    function renderTodoWidget() {
+      const done = todos.filter(t => t.done), want = todos.filter(t => !t.done);
+      const total = todos.length, doneCount = done.length;
+      todoWidgetCountEl.textContent = want.length ? `${want.length} осталось` : total ? 'всё готово ✓' : '';
+      todoWidgetProgressEl.style.width = (total ? Math.round((doneCount / total) * 100) : 0) + '%';
+      if (!total) {
+        todoWidgetListEl.innerHTML = `<div class="widget-empty">Пока пусто — загляни во вкладку «Дела» 🎯</div>`;
+        todoWidgetMoreEl.textContent = '0 дел'; return;
+      }
+      let html = '';
+      if (done.length) {
+        const lastDone = done[done.length - 1];
+        html += `<div class="widget-done"><span class="done-badge">✓ готово</span><span class="done-title">${escapeHtml(lastDone.title)}</span></div>`;
+      }
+      const next = want.slice(0, 2);
+      if (next.length) {
+        if (done.length) html += `<div class="widget-subtitle">Дальше в плане</div>`;
+        html += next.map((t, i) => `<div class="widget-item"><span class="widget-num">${i + 1}</span><span class="title">${escapeHtml(t.title)}</span></div>`).join('');
+      }
+      todoWidgetListEl.innerHTML = html;
+      const shown = (done.length ? 1 : 0) + next.length, remaining = total - shown;
+      if (remaining > 0) todoWidgetMoreEl.textContent = `и ещё ${remaining}...`;
+      else todoWidgetMoreEl.textContent = doneCount === total ? 'Все дела выполнены 🎉' : `Всего дел: ${total}`;
+    }
+    function renderAllTodosAndWidget() { renderTodos(); renderTodoWidget(); }
+
+    /* ---------- Старт ---------- */
+    applyTheme();
+    renderFolders();
+    renderFolderSelect();
+    renderMovies();
+    renderMovieWidget();
+    renderTodos();
+    renderTodoWidget();
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
